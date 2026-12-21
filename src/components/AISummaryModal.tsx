@@ -1,0 +1,369 @@
+import React, { useState, useEffect } from 'react';
+import * as XLSX from 'xlsx';
+import { AISummaryResponse, DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthLabels } from '../types';
+import { calculateMoMVarianceDrivers, calculateMonthlyTotals } from '../utils/waterfallUtils';
+import { getTranslation } from '../utils/translations';
+import { Sparkles, X, Copy, Check, AlertTriangle, Lightbulb, CheckCircle2, RefreshCw, Download, FileText } from 'lucide-react';
+
+interface AISummaryModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  data: ForecastRow[];
+  language: Language;
+  monthLabels?: MonthLabels;
+}
+
+export const AISummaryModal: React.FC<AISummaryModalProps> = ({
+  isOpen,
+  onClose,
+  data,
+  language,
+  monthLabels = DEFAULT_MONTH_LABELS,
+}) => {
+  const t = (key: Parameters<typeof getTranslation>[1]) => getTranslation(language, key);
+
+  const [loading, setLoading] = useState(false);
+  const [summaryData, setSummaryData] = useState<AISummaryResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const fetchAISummary = async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const { totals, grandTotal } = calculateMonthlyTotals(data);
+      const activeCount = data.filter(
+        r => r.aug > 0 || r.sep > 0 || r.oct > 0 || r.nov > 0 || r.dec > 0
+      ).length;
+
+      const driversAugSep = calculateMoMVarianceDrivers(data, 'aug', 'sep');
+      const driversSepOct = calculateMoMVarianceDrivers(data, 'sep', 'oct');
+      const driversOctNov = calculateMoMVarianceDrivers(data, 'oct', 'nov');
+      const driversNovDec = calculateMoMVarianceDrivers(data, 'nov', 'dec');
+
+      const topDrivers = {
+        [`${monthLabels[0]} -> ${monthLabels[1]}`]: {
+          positive: driversAugSep.positiveDrivers.slice(0, 3),
+          negative: driversAugSep.negativeDrivers.slice(0, 3),
+        },
+        [`${monthLabels[1]} -> ${monthLabels[2]}`]: {
+          positive: driversSepOct.positiveDrivers.slice(0, 3),
+          negative: driversSepOct.negativeDrivers.slice(0, 3),
+        },
+        [`${monthLabels[2]} -> ${monthLabels[3]}`]: {
+          positive: driversOctNov.positiveDrivers.slice(0, 3),
+          negative: driversOctNov.negativeDrivers.slice(0, 3),
+        },
+        [`${monthLabels[3]} -> ${monthLabels[4]}`]: {
+          positive: driversNovDec.positiveDrivers.slice(0, 3),
+          negative: driversNovDec.negativeDrivers.slice(0, 3),
+        },
+      };
+
+      const res = await fetch('/api/ai-summary', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          language,
+          monthLabels,
+          totals,
+          grandTotal,
+          activeCount,
+          topDrivers,
+        }),
+      });
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Failed to fetch AI insights.');
+      }
+
+      const result: AISummaryResponse = await res.json();
+      setSummaryData(result);
+    } catch (err: any) {
+      console.error(err);
+      setError(err.message || 'Failed to generate AI executive summary.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen && !summaryData && !loading) {
+      fetchAISummary();
+    }
+  }, [isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleCopy = () => {
+    if (!summaryData) return;
+    const textToCopy = `WATERFLOW FORECAST ANALYSIS EXECUTIVE SUMMARY
+===============================================
+${summaryData.summary}
+
+KEY TAKEAWAYS:
+${summaryData.keyTakeaways?.map(t => `- ${t}`).join('\n')}
+
+OPERATIONAL RISKS:
+${summaryData.risks?.map(r => `- ${r}`).join('\n')}
+
+RECOMMENDATIONS:
+${summaryData.recommendations?.map(rec => `- ${rec}`).join('\n')}`;
+
+    navigator.clipboard.writeText(textToCopy);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDownloadTxt = () => {
+    if (!summaryData) return;
+    const content = `=====================================================
+WATERFLOW FORECAST ANALYSIS EXECUTIVE REPORT
+=====================================================
+Generated Date: ${new Date().toLocaleDateString()}
+
+1. EXECUTIVE OVERVIEW
+-----------------------------------------------------
+${summaryData.summary}
+
+2. KEY TAKEAWAYS
+-----------------------------------------------------
+${summaryData.keyTakeaways?.map((item, i) => `${i + 1}. ${item}`).join('\n') || 'N/A'}
+
+3. OPERATIONAL RISKS
+-----------------------------------------------------
+${summaryData.risks?.map((risk, i) => `${i + 1}. ${risk}`).join('\n') || 'N/A'}
+
+4. STRATEGIC RECOMMENDATIONS
+-----------------------------------------------------
+${summaryData.recommendations?.map((rec, i) => `${i + 1}. ${rec}`).join('\n') || 'N/A'}
+
+=====================================================
+Report generated by Waterflow Gemini AI Engine
+`;
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `waterflow_ai_analysis_report_${new Date().toISOString().slice(0, 10)}.txt`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDownloadExcel = () => {
+    if (!summaryData) return;
+
+    const overviewRows = [
+      { Section: 'Executive Overview', Details: summaryData.summary },
+    ];
+    const takeawaysRows = (summaryData.keyTakeaways || []).map((t, idx) => ({ '#': idx + 1, 'Key Takeaway': t }));
+    const risksRows = (summaryData.risks || []).map((r, idx) => ({ '#': idx + 1, 'Operational Risk': r }));
+    const recsRows = (summaryData.recommendations || []).map((r, idx) => ({ '#': idx + 1, 'Recommendation': r }));
+
+    const wb = XLSX.utils.book_new();
+
+    const wsOverview = XLSX.utils.json_to_sheet(overviewRows);
+    wsOverview['!cols'] = [{ wch: 22 }, { wch: 100 }];
+    XLSX.utils.book_append_sheet(wb, wsOverview, 'Executive Overview');
+
+    const wsTakeaways = XLSX.utils.json_to_sheet(takeawaysRows);
+    wsTakeaways['!cols'] = [{ wch: 6 }, { wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, wsTakeaways, 'Key Takeaways');
+
+    const wsRisks = XLSX.utils.json_to_sheet(risksRows);
+    wsRisks['!cols'] = [{ wch: 6 }, { wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, wsRisks, 'Operational Risks');
+
+    const wsRecs = XLSX.utils.json_to_sheet(recsRows);
+    wsRecs['!cols'] = [{ wch: 6 }, { wch: 90 }];
+    XLSX.utils.book_append_sheet(wb, wsRecs, 'Recommendations');
+
+    XLSX.writeFile(wb, `waterflow_ai_analysis_report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full p-6 max-h-[90vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between pb-4 border-b border-slate-100 flex-shrink-0">
+          <div className="flex items-center space-x-2.5">
+            <div className="p-2 bg-indigo-100 text-indigo-700 rounded-xl">
+              <Sparkles className="w-5 h-5 text-indigo-600 animate-spin-slow" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900 text-lg">
+                {t('aiExecutiveSummary')}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {language === 'bg'
+                  ? `Сървърен AI анализ на прогнозите (${monthLabels[0]} – ${monthLabels[4]})`
+                  : `Server-Side Supply Chain Forecast Analysis (${monthLabels[0]} – ${monthLabels[4]})`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={fetchAISummary}
+              disabled={loading}
+              className="p-2 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+              title="Re-generate Insights"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Content Body */}
+        <div className="py-5 overflow-y-auto flex-1 text-sm space-y-5">
+          {loading && (
+            <div className="py-12 flex flex-col items-center justify-center space-y-3">
+              <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
+              <p className="text-xs font-semibold text-indigo-900 animate-pulse">
+                {t('generatingAi')}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Analyzing month-over-month waterflow deltas and material risk profiles...
+              </p>
+            </div>
+          )}
+
+          {error && !loading && (
+            <div className="p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs space-y-2">
+              <div className="font-bold flex items-center gap-1.5 text-rose-900">
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+                {language === 'bg' ? 'Известие за AI анализа' : 'AI Generation Notice'}
+              </div>
+              <p>{error}</p>
+              <p className="text-[11px] text-rose-600">
+                {language === 'bg'
+                  ? 'За да работи AI анализът след качване във Vercel, добавете GEMINI_API_KEY в Project Settings → Environment Variables.'
+                  : 'Make sure GEMINI_API_KEY is configured in your project Environment Variables (e.g. Vercel Project Settings).'}
+              </p>
+            </div>
+          )}
+
+          {summaryData && !loading && (
+            <>
+              {/* Executive Summary */}
+              <div className="bg-indigo-50/60 p-4 rounded-xl border border-indigo-100">
+                <h4 className="font-bold text-indigo-950 text-xs uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-indigo-600" />
+                  Executive Overview
+                </h4>
+                <p className="text-slate-800 leading-relaxed text-xs sm:text-sm">
+                  {summaryData.summary}
+                </p>
+              </div>
+
+              {/* Key Takeaways */}
+              {summaryData.keyTakeaways?.length > 0 && (
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-amber-500" />
+                    {t('aiKeyTakeaways')}
+                  </h4>
+                  <ul className="space-y-2">
+                    {summaryData.keyTakeaways.map((item, idx) => (
+                      <li key={idx} className="flex items-start text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-200/80">
+                        <span className="h-2 w-2 rounded-full bg-indigo-500 mt-1.5 mr-2.5 flex-shrink-0"></span>
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Operational Risks */}
+              {summaryData.risks?.length > 0 && (
+                <div>
+                  <h4 className="font-bold text-rose-900 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-rose-600" />
+                    {t('aiRisks')}
+                  </h4>
+                  <ul className="space-y-2">
+                    {summaryData.risks.map((risk, idx) => (
+                      <li key={idx} className="flex items-start text-xs text-rose-900 bg-rose-50/60 p-2.5 rounded-lg border border-rose-100">
+                        <span className="h-2 w-2 rounded-full bg-rose-500 mt-1.5 mr-2.5 flex-shrink-0"></span>
+                        <span>{risk}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Recommendations */}
+              {summaryData.recommendations?.length > 0 && (
+                <div>
+                  <h4 className="font-bold text-emerald-900 text-xs uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Lightbulb className="w-4 h-4 text-emerald-600" />
+                    {t('aiRecommendations')}
+                  </h4>
+                  <ul className="space-y-2">
+                    {summaryData.recommendations.map((rec, idx) => (
+                      <li key={idx} className="flex items-start text-xs text-emerald-950 bg-emerald-50/60 p-2.5 rounded-lg border border-emerald-100">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500 mt-1.5 mr-2.5 flex-shrink-0"></span>
+                        <span>{rec}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleCopy}
+              disabled={!summaryData || loading}
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 mr-1.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 mr-1.5 text-slate-500" />}
+              {copied ? t('copied') : t('copy')}
+            </button>
+
+            <button
+              onClick={handleDownloadTxt}
+              disabled={!summaryData || loading}
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              title="Download text report"
+            >
+              <FileText className="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
+              {language === 'bg' ? 'Свали Доклад (.txt)' : 'Download Report (.txt)'}
+            </button>
+
+            <button
+              onClick={handleDownloadExcel}
+              disabled={!summaryData || loading}
+              className="inline-flex items-center px-3 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              title="Download Excel insights report"
+            >
+              <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
+              {language === 'bg' ? 'Свали Доклад (.xlsx)' : 'Download Report (.xlsx)'}
+            </button>
+          </div>
+
+          <button
+            onClick={onClose}
+            className="px-4 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-lg transition-colors cursor-pointer"
+          >
+            {t('close')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

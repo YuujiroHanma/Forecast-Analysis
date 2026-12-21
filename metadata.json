@@ -1,0 +1,8 @@
+{
+  "name": "Remix Waterflow Forecast Analysis",
+  "description": "Interactive waterflow and demand forecast analysis tool for material management, month-over-month variance, and AI executive insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
