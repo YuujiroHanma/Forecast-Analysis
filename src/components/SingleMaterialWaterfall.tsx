@@ -12,19 +12,22 @@ import {
 } from 'recharts';
 import { DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthLabels } from '../types';
 import { calculateSinglePartWaterfall, formatNumber, getMaterialPattern, getShortMonthLabel } from '../utils/waterfallUtils';
+import { exportMaterialAnalysisExcel, exportMaterialAnalysisPng } from '../utils/exportUtils';
 import { getTranslation } from '../utils/translations';
-import { Layers, Columns } from 'lucide-react';
+import { Layers, Columns, Download, Image as ImageIcon } from 'lucide-react';
 
 interface SingleMaterialWaterfallProps {
   data: ForecastRow[];
   language: Language;
   monthLabels?: MonthLabels;
+  forecastName?: string;
 }
 
 export const SingleMaterialWaterfall: React.FC<SingleMaterialWaterfallProps> = ({
   data,
   language,
   monthLabels = DEFAULT_MONTH_LABELS,
+  forecastName = 'Waterflow Forecast',
 }) => {
   const t = (key: Parameters<typeof getTranslation>[1]) => getTranslation(language, key);
   const shortMonths = monthLabels.map(getShortMonthLabel);
@@ -129,18 +132,62 @@ export const SingleMaterialWaterfall: React.FC<SingleMaterialWaterfallProps> = (
           </p>
         </div>
 
-        {/* Mode Toggle */}
-        <button
-          onClick={() => setCompareMode(!compareMode)}
-          className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-            compareMode
-              ? 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30'
-              : 'bg-[#1A1D23] text-slate-300 border-slate-800 hover:bg-slate-800'
-          }`}
-        >
-          <Columns className="w-3.5 h-3.5 mr-1.5" />
-          {t('comparisonTitle')}
-        </button>
+        {/* Mode Toggle & Standalone Export */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setCompareMode(!compareMode)}
+            className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+              compareMode
+                ? 'bg-indigo-600/20 text-indigo-300 border-indigo-500/30'
+                : 'bg-[#1A1D23] text-slate-300 border-slate-800 hover:bg-slate-800'
+            }`}
+          >
+            <Columns className="w-3.5 h-3.5 mr-1.5" />
+            {t('comparisonTitle')}
+          </button>
+
+          {material1 && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  exportMaterialAnalysisPng(
+                    material1,
+                    chartData1,
+                    compareMode && material2 ? material2 : null,
+                    compareMode && material2 ? chartData2 : null,
+                    monthLabels,
+                    forecastName,
+                    language
+                  )
+                }
+                className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1A1D23] hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                title={language === 'bg' ? 'Експорт на материала като PNG слайд' : 'Export Material Waterfall as PNG slide'}
+              >
+                <ImageIcon className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
+                PNG
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  exportMaterialAnalysisExcel(
+                    material1,
+                    compareMode && material2 ? material2 : null,
+                    monthLabels,
+                    forecastName,
+                    language
+                  )
+                }
+                className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 transition-colors cursor-pointer"
+                title={language === 'bg' ? 'Експорт само на избрания материал в Excel' : 'Export Material Analysis to Excel'}
+              >
+                <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+                Excel
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Selectors */}

@@ -12,13 +12,15 @@ import {
 } from 'recharts';
 import { DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthLabels } from '../types';
 import { calculateMonthlyTotals, calculateOverallWaterfall, formatNumber } from '../utils/waterfallUtils';
+import { exportOverallWaterfallExcel, exportOverallWaterfallPng } from '../utils/exportUtils';
 import { getTranslation } from '../utils/translations';
-import { Info, BarChart2, Eye, EyeOff } from 'lucide-react';
+import { Info, BarChart2, Eye, EyeOff, Download, Image as ImageIcon } from 'lucide-react';
 
 interface OverallWaterfallChartProps {
   data: ForecastRow[];
   language: Language;
   monthLabels?: MonthLabels;
+  forecastName?: string;
   onSelectStep?: (stepIndex: number) => void;
 }
 
@@ -26,6 +28,7 @@ export const OverallWaterfallChart: React.FC<OverallWaterfallChartProps> = ({
   data,
   language,
   monthLabels = DEFAULT_MONTH_LABELS,
+  forecastName = 'Waterflow Forecast',
   onSelectStep,
 }) => {
   const t = (key: Parameters<typeof getTranslation>[1]) => getTranslation(language, key);
@@ -127,8 +130,8 @@ export const OverallWaterfallChart: React.FC<OverallWaterfallChartProps> = ({
           </p>
         </div>
 
-        {/* Toggles */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Toggles & Standalone Export */}
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setShowSubtotals(!showSubtotals)}
             className={`inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
@@ -150,6 +153,28 @@ export const OverallWaterfallChart: React.FC<OverallWaterfallChartProps> = ({
             }`}
           >
             {t('viewInThousands')}
+          </button>
+
+          <div className="h-5 w-px bg-slate-800 mx-0.5 hidden sm:block" />
+
+          <button
+            type="button"
+            onClick={() => exportOverallWaterfallPng(steps, monthLabels, forecastName, language, inThousands)}
+            className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1A1D23] hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+            title={language === 'bg' ? 'Експорт на графиката като PNG за презентация' : 'Export Waterfall Chart as PNG slide'}
+          >
+            <ImageIcon className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
+            PNG
+          </button>
+
+          <button
+            type="button"
+            onClick={() => exportOverallWaterfallExcel(steps, monthLabels, forecastName, language)}
+            className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 transition-colors cursor-pointer"
+            title={language === 'bg' ? 'Експорт само на Waterfall стъпките в Excel' : 'Export Waterfall steps to Excel'}
+          >
+            <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+            Excel
           </button>
         </div>
       </div>

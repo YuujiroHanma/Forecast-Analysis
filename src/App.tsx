@@ -407,13 +407,19 @@ export default function App() {
         />
 
         {/* Metric KPI Cards (selected file only) */}
-        <KPICards data={data} language={language} monthLabels={monthLabels} />
+        <KPICards
+          data={data}
+          language={language}
+          monthLabels={monthLabels}
+          forecastName={activeSnapshot?.name}
+        />
 
         {/* Overall Waterfall Chart (selected file only) */}
         <OverallWaterfallChart
           data={data}
           language={language}
           monthLabels={monthLabels}
+          forecastName={activeSnapshot?.name}
           onSelectStep={handleSelectWaterfallStep}
         />
 
@@ -423,6 +429,7 @@ export default function App() {
           data={data}
           language={language}
           monthLabels={monthLabels}
+          forecastName={activeSnapshot?.name}
         />
 
         {/* Single Material Waterfall & Dual Material Comparison (selected file only) */}
@@ -431,6 +438,7 @@ export default function App() {
           data={data}
           language={language}
           monthLabels={monthLabels}
+          forecastName={activeSnapshot?.name}
         />
 
         {/* Interactive Master Data Table (selected file only) */}
@@ -439,6 +447,7 @@ export default function App() {
           data={data}
           language={language}
           monthLabels={monthLabels}
+          forecastName={activeSnapshot?.name}
           onUpdateRow={handleUpdateRow}
           onAddRow={handleAddRow}
           onDeleteRow={handleDeleteRow}

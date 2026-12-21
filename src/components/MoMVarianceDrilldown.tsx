@@ -1,13 +1,15 @@
 import React, { useState, useMemo } from 'react';
 import { DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthKey, MonthLabels } from '../types';
 import { calculateMoMVarianceDrivers, formatNumber, getShortMonthLabel } from '../utils/waterfallUtils';
+import { exportMoMVarianceExcel, exportMoMVariancePng } from '../utils/exportUtils';
 import { getTranslation } from '../utils/translations';
-import { TrendingUp, TrendingDown, ArrowRight, ArrowUpRight, ArrowDownRight, Search } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowRight, ArrowUpRight, ArrowDownRight, Search, Download, Image as ImageIcon } from 'lucide-react';
 
 interface MoMVarianceDrilldownProps {
   data: ForecastRow[];
   language: Language;
   monthLabels?: MonthLabels;
+  forecastName?: string;
 }
 
 interface StepConfig {
@@ -23,6 +25,7 @@ export const MoMVarianceDrilldown: React.FC<MoMVarianceDrilldownProps> = ({
   data,
   language,
   monthLabels = DEFAULT_MONTH_LABELS,
+  forecastName = 'Waterflow Forecast',
 }) => {
   const t = (key: Parameters<typeof getTranslation>[1]) => getTranslation(language, key);
   const [activeStepId, setActiveStepId] = useState<string>('aug-sep');
@@ -69,21 +72,64 @@ export const MoMVarianceDrilldown: React.FC<MoMVarianceDrilldownProps> = ({
           </p>
         </div>
 
-        {/* Step Selector Pills */}
-        <div className="flex items-center bg-[#1A1D23] p-1 rounded-xl border border-slate-800">
-          {STEPS.map(step => (
-            <button
-              key={step.id}
-              onClick={() => setActiveStepId(step.id)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                activeStepId === step.id
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-              }`}
-            >
-              {step.label}
-            </button>
-          ))}
+        {/* Step Selector Pills & Standalone Export */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-[#1A1D23] p-1 rounded-xl border border-slate-800">
+            {STEPS.map(step => (
+              <button
+                key={step.id}
+                onClick={() => setActiveStepId(step.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeStepId === step.id
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+                }`}
+              >
+                {step.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportMoMVariancePng(
+                filteredPos,
+                filteredNeg,
+                totalStepDelta,
+                currentStep.fromLabel,
+                currentStep.toLabel,
+                forecastName,
+                language
+              )
+            }
+            className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#1A1D23] hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+            title={language === 'bg' ? 'Експорт на MoM анализа като PNG слайд' : 'Export MoM Variance as PNG slide'}
+          >
+            <ImageIcon className="w-3.5 h-3.5 mr-1.5 text-indigo-400" />
+            PNG
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              exportMoMVarianceExcel(
+                data,
+                currentStep.from,
+                currentStep.to,
+                currentStep.fromLabel,
+                currentStep.toLabel,
+                monthLabels,
+                forecastName,
+                language
+              )
+            }
+            className="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 transition-colors cursor-pointer"
+            title={language === 'bg' ? 'Експорт само на месечните отклонения в Excel' : 'Export MoM Variance to Excel'}
+          >
+            <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+            Excel
+          </button>
         </div>
       </div>
 

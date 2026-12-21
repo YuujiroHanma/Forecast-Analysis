@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthLabels, QuickFilter } from '../types';
 import { formatNumber, getMaterialPattern } from '../utils/waterfallUtils';
+import { exportFilteredTableExcel } from '../utils/exportUtils';
 import { getTranslation } from '../utils/translations';
 import {
   Search,
@@ -12,12 +13,14 @@ import {
   ChevronUp,
   ChevronDown,
   Table as TableIcon,
+  Download,
 } from 'lucide-react';
 
 interface ForecastDataTableProps {
   data: ForecastRow[];
   language: Language;
   monthLabels?: MonthLabels;
+  forecastName?: string;
   onUpdateRow: (updated: ForecastRow) => void;
   onAddRow: (newRow: ForecastRow) => void;
   onDeleteRow: (id: string) => void;
@@ -29,6 +32,7 @@ export const ForecastDataTable: React.FC<ForecastDataTableProps> = ({
   data,
   language,
   monthLabels = DEFAULT_MONTH_LABELS,
+  forecastName = 'Waterflow Forecast',
   onUpdateRow,
   onAddRow,
   onDeleteRow,
@@ -221,13 +225,39 @@ export const ForecastDataTable: React.FC<ForecastDataTableProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all cursor-pointer self-start lg:self-auto"
-        >
-          <Plus className="w-4 h-4 mr-1" />
-          {t('addRow')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              const parts: string[] = [];
+              if (selectedPlant !== 'ALL') parts.push(selectedPlant);
+              if (selectedCategory !== 'ALL') parts.push(selectedCategory);
+              if (quickFilter !== 'all') parts.push(quickFilter);
+              exportFilteredTableExcel(
+                sortedData,
+                monthLabels,
+                forecastName,
+                parts.join('_'),
+                language
+              );
+            }}
+            className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-800/60 transition-colors cursor-pointer"
+            title={language === 'bg' ? 'Експорт само на показаните (филтрирани) редове в Excel' : 'Export filtered table rows to Excel'}
+          >
+            <Download className="w-3.5 h-3.5 mr-1.5 text-emerald-400" />
+            {language === 'bg'
+              ? `Експорт таблица (${sortedData.length})`
+              : `Export Table (${sortedData.length})`}
+          </button>
+
+          <button
+            onClick={() => setIsAddModalOpen(true)}
+            className="inline-flex items-center px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 mr-1" />
+            {t('addRow')}
+          </button>
+        </div>
       </div>
 
       {/* Filters Bar */}
