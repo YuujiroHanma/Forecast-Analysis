@@ -694,8 +694,8 @@ Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
                   />
                   <span>
                     {isBg
-                      ? 'Запази като нова версия (пази предишните и прави сравнение)'
-                      : 'Save as a new version (keeps previous forecasts & auto-compares)'}
+                      ? 'Запази като нов файл в историята (пази и предишните качени файлове)'
+                      : 'Save as a new file in history (keeps previously uploaded files)'}
                   </span>
                 </label>
                 <div className="flex flex-wrap gap-4 pl-5 text-slate-400">
@@ -708,7 +708,7 @@ Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
                       onChange={() => setImportMode('append')}
                       className="accent-indigo-500"
                     />
-                    <span>{isBg ? 'Прибави към текущата версия' : 'Append to current version'}</span>
+                    <span>{isBg ? 'Прибави към избрания файл' : 'Append to selected file'}</span>
                   </label>
                   <label className="flex items-center space-x-1.5 cursor-pointer hover:text-slate-200">
                     <input
@@ -719,7 +719,7 @@ Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
                       onChange={() => setImportMode('replace')}
                       className="accent-indigo-500"
                     />
-                    <span>{isBg ? 'Презапиши текущата версия' : 'Overwrite current version'}</span>
+                    <span>{isBg ? 'Презапиши избрания файл' : 'Overwrite selected file'}</span>
                   </label>
                 </div>
               </div>
@@ -729,7 +729,7 @@ Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
               <div className="pt-2 border-t border-slate-800/80">
                 <label className="flex items-center gap-1.5 text-slate-300 font-medium mb-1">
                   <Tag className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>{isBg ? 'Име на версията:' : 'Forecast Version Name:'}</span>
+                  <span>{isBg ? 'Име на прогнозата:' : 'Forecast Name:'}</span>
                 </label>
                 <input
                   type="text"

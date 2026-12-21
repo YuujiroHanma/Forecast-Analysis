@@ -3,7 +3,6 @@ import { ForecastSnapshot, Language } from '../types';
 import { calculateMonthlyTotals, formatNumber } from '../utils/waterfallUtils';
 import {
   History,
-  GitCompareArrows,
   Trash2,
   Edit2,
   Check,
@@ -16,27 +15,21 @@ import {
 interface ForecastHistoryBarProps {
   snapshots: ForecastSnapshot[];
   activeSnapshotId: string;
-  compareBaseId: string | null;
   language: Language;
   onSelectSnapshot: (id: string) => void;
-  onSetCompareBase: (id: string) => void;
   onRenameSnapshot: (id: string, newName: string) => void;
   onDeleteSnapshot: (id: string) => void;
   onOpenUpload: () => void;
-  onJumpToComparison: () => void;
 }
 
 export const ForecastHistoryBar: React.FC<ForecastHistoryBarProps> = ({
   snapshots,
   activeSnapshotId,
-  compareBaseId,
   language,
   onSelectSnapshot,
-  onSetCompareBase,
   onRenameSnapshot,
   onDeleteSnapshot,
   onOpenUpload,
-  onJumpToComparison,
 }) => {
   const isBg = language === 'bg';
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -77,40 +70,27 @@ export const ForecastHistoryBar: React.FC<ForecastHistoryBarProps> = ({
         <div className="flex items-center gap-2">
           <History className="w-4 h-4 text-indigo-400" />
           <h2 className="text-sm font-semibold text-white">
-            {isBg ? 'История на качените прогнози' : 'Saved Forecast Versions'}
+            {isBg ? 'Запазени прогнози (файлове)' : 'Saved Forecasts (Files)'}
           </h2>
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
             {snapshots.length}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {snapshots.length >= 2 && (
-            <button
-              type="button"
-              onClick={onJumpToComparison}
-              className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors cursor-pointer"
-            >
-              <GitCompareArrows className="w-3.5 h-3.5 mr-1.5" />
-              {isBg ? 'Виж Сравнението' : 'View Comparison'}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenUpload}
-            className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 mr-1" />
-            {isBg ? 'Нова прогноза (.xlsx)' : 'New Forecast (.xlsx)'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenUpload}
+          className="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 transition-colors cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5 mr-1" />
+          {isBg ? 'Качи нов файл (.xlsx)' : 'Upload New File (.xlsx)'}
+        </button>
       </div>
 
-      {/* Horizontal scrollable list of saved snapshots */}
+      {/* Horizontal scrollable list of saved forecast files */}
       <div className="flex gap-3 overflow-x-auto pb-1">
         {snapshots.map(snap => {
           const isActive = snap.id === activeSnapshotId;
-          const isCompareBase = snap.id === compareBaseId && snapshots.length >= 2;
           const { grandTotal } = calculateMonthlyTotals(snap.rows);
 
           return (
@@ -197,7 +177,7 @@ export const ForecastHistoryBar: React.FC<ForecastHistoryBarProps> = ({
                           onDeleteSnapshot(snap.id);
                         }}
                         className="p-1 text-slate-500 hover:text-rose-400 rounded cursor-pointer"
-                        title={isBg ? 'Изтрий версията' : 'Delete version'}
+                        title={isBg ? 'Изтрий файла' : 'Delete file'}
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -216,38 +196,22 @@ export const ForecastHistoryBar: React.FC<ForecastHistoryBarProps> = ({
                 </span>
               </div>
 
-              {/* Bottom: Timestamp + Active/Compare badge */}
+              {/* Bottom: Timestamp + Active badge */}
               <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-800/80 text-[10px]">
                 <span className="text-slate-500 flex items-center gap-1 truncate">
                   <Clock className="w-3 h-3 flex-shrink-0" />
                   {formatTimestamp(snap.uploadedAt)}
                 </span>
 
-                <div className="flex items-center gap-1 flex-shrink-0">
-                  {isActive && (
-                    <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30">
-                      {isBg ? 'Активна' : 'Active'}
-                    </span>
-                  )}
-                  {isCompareBase && !isActive && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold border border-amber-500/30">
-                      {isBg ? 'База' : 'Base'}
-                    </span>
-                  )}
-                  {!isActive && !isCompareBase && snapshots.length >= 2 && (
-                    <button
-                      type="button"
-                      onClick={e => {
-                        e.stopPropagation();
-                        onSetCompareBase(snap.id);
-                        onJumpToComparison();
-                      }}
-                      className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-amber-500/20 text-slate-300 hover:text-amber-300 font-medium transition-colors cursor-pointer"
-                    >
-                      {isBg ? 'Сравни' : 'Compare'}
-                    </button>
-                  )}
-                </div>
+                {isActive ? (
+                  <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-semibold border border-indigo-500/30 flex-shrink-0">
+                    {isBg ? 'Избран' : 'Selected'}
+                  </span>
+                ) : (
+                  <span className="text-slate-500 flex-shrink-0">
+                    {snap.rows.length} {isBg ? 'арт.' : 'SKUs'}
+                  </span>
+                )}
               </div>
             </div>
           );
