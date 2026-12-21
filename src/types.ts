@@ -22,6 +22,18 @@ export interface ForecastRow {
   dec: number;
 }
 
+export interface ForecastSnapshot {
+  id: string;
+  name: string;
+  fileName?: string;
+  uploadedAt: string;
+  monthLabels: MonthLabels;
+  rows: ForecastRow[];
+  isBaselineDefault?: boolean;
+}
+
+export type ImportMode = 'new_version' | 'append' | 'replace';
+
 export interface WaterfallItem {
   name: string;
   displayLabel: string;

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useMemo } from 'react';
 import * as XLSX from 'xlsx';
-import { DEFAULT_MONTH_LABELS, ForecastRow, Language, MonthLabels } from '../types';
+import { DEFAULT_MONTH_LABELS, ForecastRow, ImportMode, Language, MonthLabels } from '../types';
 import { getTranslation } from '../utils/translations';
 import { formatNumber } from '../utils/waterfallUtils';
 import {
@@ -21,12 +21,23 @@ import {
   ClipboardPaste,
   SlidersHorizontal,
   Table2,
+  Tag,
 } from 'lucide-react';
+
+export interface ImportMetadata {
+  snapshotName?: string;
+  fileName?: string;
+}
 
 interface CSVImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onImport: (rows: ForecastRow[], mode: 'append' | 'replace', monthLabels?: MonthLabels) => void;
+  onImport: (
+    rows: ForecastRow[],
+    mode: ImportMode,
+    monthLabels?: MonthLabels,
+    meta?: ImportMetadata
+  ) => void;
   language: Language;
   currentMonthLabels?: MonthLabels;
 }
@@ -52,13 +63,14 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   const [sheetData, setSheetData] = useState<ParsedSheetData | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [snapshotName, setSnapshotName] = useState<string>('');
   const [showMapping, setShowMapping] = useState(false);
 
   // Paste tab state
   const [csvText, setCsvText] = useState('');
 
   // Shared state
-  const [importMode, setImportMode] = useState<'replace' | 'append'>('replace');
+  const [importMode, setImportMode] = useState<ImportMode>('new_version');
   const [updateMonthLabels, setUpdateMonthLabels] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,6 +97,7 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
     setSheetData(null);
     setMapping(null);
     setFileName(null);
+    setSnapshotName('');
     setError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -102,6 +115,10 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
   const processUploadedFile = (file: File) => {
     setError(null);
     setFileName(file.name);
+    const cleanedName = file.name.replace(/\.(xlsx|xls|xlsm|xlsb|csv|tsv|txt)$/i, '').trim();
+    if (cleanedName) {
+      setSnapshotName(cleanedName);
+    }
     const lowerName = file.name.toLowerCase();
     const isSpreadsheet =
       lowerName.endsWith('.xlsx') ||
@@ -198,10 +215,18 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
         return;
       }
 
+      const fallbackName =
+        snapshotName.trim() ||
+        (fileName ? fileName.replace(/\.(xlsx|xls|xlsm|xlsb|csv|tsv|txt)$/i, '') : '') ||
+        (isBg
+          ? `Прогноза ${new Date().toLocaleDateString('bg-BG')}`
+          : `Forecast ${new Date().toLocaleDateString('en-GB')}`);
+
       onImport(
         previewResult.rows,
         importMode,
-        updateMonthLabels ? previewResult.monthLabels : undefined
+        updateMonthLabels ? previewResult.monthLabels : undefined,
+        { snapshotName: fallbackName, fileName: fileName || undefined }
       );
       resetFileState();
       onClose();
@@ -283,8 +308,20 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
         return;
       }
 
-      onImport(parsedRows, importMode, updateMonthLabels ? detectedLabels : undefined);
+      const fallbackName =
+        snapshotName.trim() ||
+        (isBg
+          ? `Прогноза ${new Date().toLocaleDateString('bg-BG')}`
+          : `Forecast ${new Date().toLocaleDateString('en-GB')}`);
+
+      onImport(
+        parsedRows,
+        importMode,
+        updateMonthLabels ? detectedLabels : undefined,
+        { snapshotName: fallbackName }
+      );
       setCsvText('');
+      setSnapshotName('');
       onClose();
     } catch {
       setError(isBg ? 'Грешка при обработката на данните.' : 'Failed to parse pasted rows.');
@@ -639,37 +676,74 @@ Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
             </div>
           )}
 
-          {/* Import Options */}
-          <div className="p-3.5 bg-[#0F1115] border border-slate-800 rounded-xl space-y-2.5 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-semibold text-slate-300">
-                {isBg ? 'Режим на импортиране:' : 'Import Mode:'}
+          {/* Import Options & Version Naming */}
+          <div className="p-3.5 bg-[#0F1115] border border-slate-800 rounded-xl space-y-3 text-xs">
+            <div className="space-y-2">
+              <span className="font-semibold text-slate-300 block">
+                {isBg ? 'Как да се запази прогнозата:' : 'How to save this forecast:'}
               </span>
-              <div className="flex flex-wrap gap-4">
-                <label className="flex items-center space-x-1.5 cursor-pointer text-slate-200">
+              <div className="flex flex-col gap-2">
+                <label className="flex items-center space-x-2 cursor-pointer text-white font-medium">
                   <input
                     type="radio"
                     name="importMode"
-                    value="replace"
-                    checked={importMode === 'replace'}
-                    onChange={() => setImportMode('replace')}
+                    value="new_version"
+                    checked={importMode === 'new_version'}
+                    onChange={() => setImportMode('new_version')}
                     className="accent-indigo-500"
                   />
-                  <span>{isBg ? 'Замести текущите данни (нова прогноза)' : 'Replace current dataset'}</span>
+                  <span>
+                    {isBg
+                      ? 'Запази като нова версия (пази предишните и прави сравнение)'
+                      : 'Save as a new version (keeps previous forecasts & auto-compares)'}
+                  </span>
                 </label>
-                <label className="flex items-center space-x-1.5 cursor-pointer text-slate-300">
-                  <input
-                    type="radio"
-                    name="importMode"
-                    value="append"
-                    checked={importMode === 'append'}
-                    onChange={() => setImportMode('append')}
-                    className="accent-indigo-500"
-                  />
-                  <span>{isBg ? 'Прибави към съществуващите' : 'Append to existing data'}</span>
-                </label>
+                <div className="flex flex-wrap gap-4 pl-5 text-slate-400">
+                  <label className="flex items-center space-x-1.5 cursor-pointer hover:text-slate-200">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="append"
+                      checked={importMode === 'append'}
+                      onChange={() => setImportMode('append')}
+                      className="accent-indigo-500"
+                    />
+                    <span>{isBg ? 'Прибави към текущата версия' : 'Append to current version'}</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer hover:text-slate-200">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="replace"
+                      checked={importMode === 'replace'}
+                      onChange={() => setImportMode('replace')}
+                      className="accent-indigo-500"
+                    />
+                    <span>{isBg ? 'Презапиши текущата версия' : 'Overwrite current version'}</span>
+                  </label>
+                </div>
               </div>
             </div>
+
+            {importMode === 'new_version' && (
+              <div className="pt-2 border-t border-slate-800/80">
+                <label className="flex items-center gap-1.5 text-slate-300 font-medium mb-1">
+                  <Tag className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>{isBg ? 'Име на версията:' : 'Forecast Version Name:'}</span>
+                </label>
+                <input
+                  type="text"
+                  value={snapshotName}
+                  onChange={e => setSnapshotName(e.target.value)}
+                  placeholder={
+                    isBg
+                      ? 'напр. Прогноза Седмица 14 / Август v2'
+                      : 'e.g. Forecast Week 14 / Aug v2'
+                  }
+                  className="w-full px-3 py-1.5 bg-[#16191F] border border-slate-700 rounded-lg text-xs text-white focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+            )}
 
             <label className="flex items-center space-x-2 cursor-pointer text-slate-400 pt-2 border-t border-slate-800/80">
               <input
