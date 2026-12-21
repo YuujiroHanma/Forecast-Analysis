@@ -64,8 +64,17 @@ export const CSVImportModal: React.FC<CSVImportModalProps> = ({
 
   const previewResult = useMemo(() => {
     if (!sheetData || !mapping) return null;
-    return buildForecastRowsFromSheet(sheetData, mapping);
+    try {
+      return buildForecastRowsFromSheet(sheetData, mapping);
+    } catch {
+      return null;
+    }
   }, [sheetData, mapping]);
+
+  const totalPreviewVolume = useMemo(() => {
+    if (!previewResult) return 0;
+    return previewResult.rows.reduce((sum, r) => sum + r.aug + r.sep + r.oct + r.nov + r.dec, 0);
+  }, [previewResult]);
 
   if (!isOpen) return null;
 
@@ -290,11 +299,6 @@ Naples 1100, NEW_PART_101, 5000, 12000, 18000, 10000, 8000
 Naples 1100, NEW_PART_102, 0, 4000, 8000, 12000, 16000
 Naples 1100, NEW_PART_103, 15000, 10000, 5000, 0, 0`);
   };
-
-  const totalPreviewVolume = useMemo(() => {
-    if (!previewResult) return 0;
-    return previewResult.rows.reduce((sum, r) => sum + r.aug + r.sep + r.oct + r.nov + r.dec, 0);
-  }, [previewResult]);
 
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4 z-50">
